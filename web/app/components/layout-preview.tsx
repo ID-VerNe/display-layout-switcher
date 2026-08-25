@@ -47,6 +47,33 @@ function layoutBounds(snapshot: AppSnapshot | null, outputs: LayoutOutput[]) {
   return { left, top, right, bottom, width: right - left, height: bottom - top };
 }
 
+/**
+ * Whether the output's resolution dims or position should be swapped to reflect portrait
+ * physical mounting: rotation 90° or 270° means the logical (source) resolution is a portrait
+ * plane, so its rendered width/height are swapped relative to a landscape physical panel.
+ * True for 90° and 270°, false for 0° and 180°.
+ */
+export function isRotated90or270(rotation: number): boolean {
+  return rotation === 2 || rotation === 4;
+}
+
+/**
+ * Rendered size for an output on the canvas. For a rotate-90/270 output the Win32 source mode
+ * carries width>height even though the physical panel is tall; the preview swaps the dims so the
+ * rectangle reads as the mount it will be. Falls back to the layout's stored resolution when the
+ * display snapshot doesn't provide a fresher one.
+ */
+export function previewSize(output: LayoutOutput, resolution: { width: number; height: number }): {
+  width: number;
+  height: number;
+} {
+  const rotated = output.rotation !== undefined && isRotated90or270(output.rotation);
+  if (!rotated) {
+    return { width: resolution.width, height: resolution.height };
+  }
+  return { width: Math.max(resolution.height, 42), height: Math.max(resolution.width, 28) };
+}
+
 export function LayoutPreview({ snapshot }: { snapshot: AppSnapshot | null }) {
   const outputs = useMemo(() => previewOutputs(snapshot), [snapshot]);
   const bounds = useMemo(() => layoutBounds(snapshot, outputs), [snapshot, outputs]);
@@ -88,8 +115,13 @@ export function LayoutPreview({ snapshot }: { snapshot: AppSnapshot | null }) {
           const display = displayByKey.get(output.display_key);
           const monitorNumber = monitorNumberByDisplayKey.get(output.display_key);
           const active = output.enabled;
-          const previewResolution =
+          const sourceResolution =
             display?.is_active && active ? display.resolution : output.resolution;
+          const { width: previewWidth, height: previewHeight } = previewSize(
+            output,
+            sourceResolution,
+          );
+          const rotated = output.rotation !== undefined && isRotated90or270(output.rotation);
 
           return (
             <div
@@ -103,8 +135,8 @@ export function LayoutPreview({ snapshot }: { snapshot: AppSnapshot | null }) {
               style={{
                 left: `${(output.position.x - bounds.left) * scale + 12}px`,
                 top: `${(output.position.y - bounds.top) * scale + 12}px`,
-                width: `${Math.max(42, previewResolution.width * scale)}px`,
-                height: `${Math.max(28, previewResolution.height * scale)}px`,
+                width: `${Math.max(42, previewWidth * scale)}px`,
+                height: `${Math.max(28, previewHeight * scale)}px`,
               }}
               title={
                 monitorNumber
@@ -123,11 +155,18 @@ export function LayoutPreview({ snapshot }: { snapshot: AppSnapshot | null }) {
                     {display?.friendly_name ?? "Display"}
                   </span>
                 </div>
-                {output.primary ? (
-                  <span className="shrink-0 rounded-full border px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide">
-                    Primary
-                  </span>
-                ) : null}
+                <div className="flex shrink-0 items-center gap-1">
+                  {rotated ? (
+                    <span className="rounded border px-1 py-0.5 text-[8px] font-semibold uppercase tracking-wide">
+                      {output.rotation === 2 ? "90°" : "270°"}
+                    </span>
+                  ) : null}
+                  {output.primary ? (
+                    <span className="rounded-full border px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide">
+                      Primary
+                    </span>
+                  ) : null}
+                </div>
               </div>
               <span className="text-[9px] leading-none text-muted-foreground">
                 {active ? "Active" : "Detached"}

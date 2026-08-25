@@ -428,6 +428,47 @@ function App() {
     );
   }
 
+  async function handleRotationChange(display: DisplayInfo, rotation: number) {
+    if (!snapshot) {
+      return;
+    }
+
+    if (!display.is_active) {
+      return;
+    }
+
+    if (hasPendingConfirmation) {
+      toast("Resolve pending confirmation first", {
+        description: "Confirm or revert the current layout change before changing rotation.",
+      });
+      return;
+    }
+
+    let foundTarget = false;
+    const nextLayout = {
+      outputs: snapshot.layout.outputs.map((output) => {
+        if (output.display_key === display.id_key) {
+          foundTarget = true;
+          return { ...output, rotation };
+        }
+        return output;
+      }),
+    };
+
+    if (!foundTarget) {
+      const message = "Could not find display in current layout.";
+      setError(message);
+      toast.error(message);
+      return;
+    }
+
+    const rotationLabel = rotation === 1 ? "0°" : rotation === 2 ? "90°" : rotation === 3 ? "180°" : "270°";
+    await runAction(
+      () => applyLayout(nextLayout),
+      `Rotation set to ${rotationLabel} for ${display.friendly_name}`,
+    );
+  }
+
   function handleConfirmPendingLayout() {
     runPendingLayoutDecision(confirmCurrentLayout);
   }
@@ -640,6 +681,9 @@ function App() {
           identifyBusy={identifyBusy}
           onIdentifyDisplays={() => {
             void handleIdentifyDisplays();
+          }}
+          onRotationChange={(selected, rotation) => {
+            void handleRotationChange(selected, rotation);
           }}
         />
 

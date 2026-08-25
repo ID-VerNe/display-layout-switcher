@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
@@ -19,4 +20,10 @@ export default defineConfig({
     strictPort: true,
   },
   envPrefix: ["VITE_", "TAURI_"],
+  test: {
+    globals: true,
+    environment: "jsdom",
+    setupFiles: ["./web/test/setup.ts"],
+    css: false,
+  },
 });

@@ -57,11 +57,11 @@ function cloneLayout(layout: Layout): Layout {
   return deepClone(layout);
 }
 
-function normalizeVersion(version: string): string {
+export function normalizeVersion(version: string): string {
   return version.trim().replace(/^v/i, "");
 }
 
-function compareVersionStrings(a: string, b: string): number {
+export function compareVersionStrings(a: string, b: string): number {
   const [aBase, aPre = ""] = normalizeVersion(a).split("-", 2);
   const [bBase, bPre = ""] = normalizeVersion(b).split("-", 2);
   const aParts = aBase.split(".").map((part) => Number.parseInt(part, 10));
@@ -537,16 +537,24 @@ export async function updateSettings(settings: AppSettings): Promise<void> {
 export async function identifyDisplays(): Promise<MonitorRect[]> {
   if (useWebMock) {
     // Dev mode has no real Tauri windows to overlay, so surface the same rect payload the
-    // Windows backend would produce. The caller toasts the numbers so the path is exercised.
+    // Windows backend would produce. Numbers come from the position of each display in
+    // `mockState.displays` (1-based), matching the Rust projection in
+    // `rects_from_displays_and_layout` — so an overlay's number matches the canvas badge even
+    // when a lower-indexed display is detached.
     return mockState.layout.outputs
       .filter((output) => output.enabled)
-      .map((output, index) => ({
-        number: index + 1,
-        x: output.position.x,
-        y: output.position.y,
-        width: output.resolution.width,
-        height: output.resolution.height,
-      }));
+      .map((output) => {
+        const displayIndex = mockState.displays.findIndex(
+          (display) => display.id_key === output.display_key,
+        );
+        return {
+          number: displayIndex + 1,
+          x: output.position.x,
+          y: output.position.y,
+          width: output.resolution.width,
+          height: output.resolution.height,
+        };
+      });
   }
 
   return invoke<MonitorRect[]>("identify_displays");

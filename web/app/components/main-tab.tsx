@@ -25,6 +25,7 @@ type MainTabProps = {
   onMakePrimaryRequest: (display: DisplayInfo) => void;
   onToggleRequest: (display: DisplayInfo) => void;
   onIdentifyDisplays: () => void;
+  onRotationChange: (display: DisplayInfo, rotation: number) => void;
 };
 
 export function MainTab({
@@ -40,6 +41,7 @@ export function MainTab({
   onMakePrimaryRequest,
   onToggleRequest,
   onIdentifyDisplays,
+  onRotationChange,
 }: MainTabProps) {
   if (loading || !snapshot) {
     return <TabsContent value="main" className="mt-0" />;
@@ -100,6 +102,7 @@ export function MainTab({
                     activeDisplayCount={activeDisplayCount}
                     onMakePrimaryRequest={onMakePrimaryRequest}
                     onToggleRequest={onToggleRequest}
+                    onRotationChange={onRotationChange}
                   />
                 );
               })}

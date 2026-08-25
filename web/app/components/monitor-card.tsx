@@ -1,9 +1,14 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { formatHz } from "@/app/utils";
 import type { DisplayInfo } from "@/types";
-
-import { RotationBadge } from "./rotation-badge";
 
 type MonitorCardProps = {
   display: DisplayInfo;
@@ -15,6 +20,7 @@ type MonitorCardProps = {
   activeDisplayCount: number;
   onMakePrimaryRequest: (display: DisplayInfo) => void;
   onToggleRequest: (display: DisplayInfo) => void;
+  onRotationChange: (display: DisplayInfo, rotation: number) => void;
 };
 
 export function MonitorCard({
@@ -27,6 +33,7 @@ export function MonitorCard({
   activeDisplayCount,
   onMakePrimaryRequest,
   onToggleRequest,
+  onRotationChange,
 }: MonitorCardProps) {
   const isActive = display.is_active;
   const isPrimary = display.is_primary;
@@ -48,10 +55,25 @@ export function MonitorCard({
           <p className="text-sm text-muted-foreground">
             {resolutionLabel} · {formatHz(display.refresh_rate_mhz)}
           </p>
-          {display.rotation !== undefined && display.rotation !== 1 ? (
-            <p className="text-xs text-muted-foreground">
-              <RotationBadge rotation={display.rotation} />
-            </p>
+          {isActive ? (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">Rotation</span>
+              <Select
+                value={String(display.rotation ?? 1)}
+                onValueChange={(value) => onRotationChange(display, Number(value))}
+                disabled={busy || hasPendingConfirmation}
+              >
+                <SelectTrigger size="sm" className="w-fit">
+                  <SelectValue placeholder="0°" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">0°</SelectItem>
+                  <SelectItem value="2">90°</SelectItem>
+                  <SelectItem value="3">180°</SelectItem>
+                  <SelectItem value="4">270°</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           ) : null}
           {shortcutLabel ? (
             <p className="text-xs font-mono text-muted-foreground">
