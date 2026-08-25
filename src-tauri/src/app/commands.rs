@@ -5,7 +5,7 @@ use monarch::{
 };
 use serde::{Deserialize, Serialize};
 use tauri::{
-    AppHandle, PhysicalPosition, Position as TauriPosition, Runtime, State, WebviewWindow,
+    AppHandle, Manager, PhysicalPosition, Position as TauriPosition, Runtime, State, WebviewWindow,
 };
 
 use crate::app::events::{
@@ -14,6 +14,7 @@ use crate::app::events::{
 };
 use crate::app::state::{format_display_key, MonarchAppState};
 use crate::app::{shortcuts, startup};
+use crate::backend::{MonitorRectDto, SystemDisplayBackend};
 
 type CommandResult<T> = Result<T, String>;
 
@@ -443,6 +444,60 @@ pub async fn open_external_url(url: String) -> CommandResult<()> {
     }
 
     open_external_url_with_system(url)
+}
+
+/// Spawns a full-screen topmost overlay on each active monitor showing its 1-based number,
+/// matching the canvas/card badges. Auto-closes after 3 seconds. Compare the C# original
+/// (DisplayProfileManager MonitorIdentifyWindow): same topmost + physical-position + 3s timer,
+/// implemented with a Tauri webview window per monitor instead of SetWindowPos.
+#[tauri::command]
+pub async fn identify_displays<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, MonarchAppState>,
+) -> CommandResult<Vec<MonitorRectDto>> {
+    #[cfg(target_os = "windows")]
+    {
+        use crate::backend::windows::identify::{identify_overlay_open, spawn_identify_overlay};
+
+        if identify_overlay_open(&app) {
+            return Err("an identify overlay is already open".to_string());
+        }
+
+        // Rects are read-only topology data; a fresh read avoids reaching into the manager's
+        // private backend. Respects MONARCH_FORCE_MOCK_BACKEND so dev mode exercises the same path.
+        let rects = {
+            let _guard = state
+                .0
+                .lock()
+                .map_err(|_| "state mutex poisoned".to_string())?;
+            SystemDisplayBackend::new()
+                .map_err(|err| err.to_string())?
+                .identify_rects()
+                .map_err(|err| err.to_string())?
+        };
+
+        let close_after = Duration::from_secs(3);
+        for rect in &rects {
+            if let Err(err) = spawn_identify_overlay(&app, rect, close_after) {
+                // Close any overlays we already opened so a partial failure leaves a clean state.
+                for label in app.webview_windows().keys() {
+                    if label.starts_with("identify-") {
+                        if let Some(window) = app.get_webview_window(label) {
+                            let _ = window.close();
+                        }
+                    }
+                }
+                return Err(err);
+            }
+        }
+        Ok(rects)
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, state);
+        Err("identify is only supported on Windows".to_string())
+    }
 }
 
 pub fn snapshot_from_manager<B, S>(

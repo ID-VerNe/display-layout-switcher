@@ -1,6 +1,4 @@
-use monarch::{
-    DisplayBackend, DisplayId, DisplayInfo, Layout, MockBackend, OutputConfig, Position, Resolution,
-};
+use monarch::Resolution;
 
 #[cfg(target_os = "windows")]
 pub mod windows;
@@ -8,7 +6,7 @@ pub mod windows;
 pub enum SystemDisplayBackend {
     #[cfg(target_os = "windows")]
     Windows(windows::WindowsDisplayBackend),
-    Mock(MockBackend),
+    Mock(monarch::MockBackend),
 }
 
 impl SystemDisplayBackend {
@@ -26,8 +24,8 @@ impl SystemDisplayBackend {
     }
 }
 
-impl DisplayBackend for SystemDisplayBackend {
-    fn list_displays(&self) -> Result<Vec<DisplayInfo>, monarch::ManagerError> {
+impl monarch::DisplayBackend for SystemDisplayBackend {
+    fn list_displays(&self) -> Result<Vec<monarch::DisplayInfo>, monarch::ManagerError> {
         match self {
             #[cfg(target_os = "windows")]
             Self::Windows(backend) => backend.list_displays(),
@@ -35,7 +33,7 @@ impl DisplayBackend for SystemDisplayBackend {
         }
     }
 
-    fn get_layout(&self) -> Result<Layout, monarch::ManagerError> {
+    fn get_layout(&self) -> Result<monarch::Layout, monarch::ManagerError> {
         match self {
             #[cfg(target_os = "windows")]
             Self::Windows(backend) => backend.get_layout(),
@@ -43,7 +41,7 @@ impl DisplayBackend for SystemDisplayBackend {
         }
     }
 
-    fn apply_layout(&self, layout: Layout) -> Result<(), monarch::ManagerError> {
+    fn apply_layout(&self, layout: monarch::Layout) -> Result<(), monarch::ManagerError> {
         match self {
             #[cfg(target_os = "windows")]
             Self::Windows(backend) => backend.apply_layout(layout),
@@ -68,7 +66,53 @@ impl DisplayBackend for SystemDisplayBackend {
     }
 }
 
-fn build_mock_backend() -> Result<MockBackend, monarch::ManagerError> {
+/// Physical monitor rectangle, in virtual desktop coordinates, paired with the 1-based monitor
+/// number shown on the canvas and cards. Used to position the identify overlay on each screen.
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub struct MonitorRectDto {
+    pub number: u32,
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl SystemDisplayBackend {
+    pub fn identify_rects(&self) -> Result<Vec<MonitorRectDto>, monarch::ManagerError> {
+        match self {
+            #[cfg(target_os = "windows")]
+            Self::Windows(_) => windows::identify::real_monitor_rects(),
+            Self::Mock(_) => Ok(mock_identify_rects()),
+        }
+    }
+}
+
+fn mock_identify_rects() -> Vec<MonitorRectDto> {
+    // The mock backend mirrors build_mock_backend's layout so the overlay lines up with the
+    // canvas in dev mode. Only active outputs are identified, matching the real backend.
+    vec![
+        MonitorRectDto {
+            number: 1,
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        },
+        MonitorRectDto {
+            number: 2,
+            x: 1920,
+            y: 0,
+            width: 2560,
+            height: 1440,
+        },
+    ]
+}
+
+fn build_mock_backend() -> Result<monarch::MockBackend, monarch::ManagerError> {
+    use monarch::{
+        DisplayId, DisplayInfo, Layout, OutputConfig, Position, Resolution,
+    };
+
     let displays = vec![
         DisplayInfo {
             id: DisplayId {
@@ -83,6 +127,7 @@ fn build_mock_backend() -> Result<MockBackend, monarch::ManagerError> {
                 width: 1920,
                 height: 1080,
             },
+            rotation: 1,
             refresh_rate_mhz: 60_000,
         },
         DisplayInfo {
@@ -98,6 +143,7 @@ fn build_mock_backend() -> Result<MockBackend, monarch::ManagerError> {
                 width: 2560,
                 height: 1440,
             },
+            rotation: 1,
             refresh_rate_mhz: 144_000,
         },
         DisplayInfo {
@@ -113,6 +159,7 @@ fn build_mock_backend() -> Result<MockBackend, monarch::ManagerError> {
                 width: 1080,
                 height: 1920,
             },
+            rotation: 1,
             refresh_rate_mhz: 60_000,
         },
     ];
@@ -126,6 +173,7 @@ fn build_mock_backend() -> Result<MockBackend, monarch::ManagerError> {
                 resolution: displays[0].resolution.clone(),
                 refresh_rate_mhz: displays[0].refresh_rate_mhz,
                 primary: true,
+                rotation: 1,
             },
             OutputConfig {
                 display_id: displays[1].id.clone(),
@@ -134,6 +182,7 @@ fn build_mock_backend() -> Result<MockBackend, monarch::ManagerError> {
                 resolution: displays[1].resolution.clone(),
                 refresh_rate_mhz: displays[1].refresh_rate_mhz,
                 primary: false,
+                rotation: 1,
             },
             OutputConfig {
                 display_id: displays[2].id.clone(),
@@ -142,9 +191,15 @@ fn build_mock_backend() -> Result<MockBackend, monarch::ManagerError> {
                 resolution: displays[2].resolution.clone(),
                 refresh_rate_mhz: displays[2].refresh_rate_mhz,
                 primary: false,
+                rotation: 1,
             },
         ],
     };
 
-    MockBackend::new(displays, layout)
+    monarch::MockBackend::new(displays, layout)
+}
+
+#[allow(dead_code)]
+fn _unused_resolution() -> Resolution {
+    Resolution { width: 0, height: 0 }
 }

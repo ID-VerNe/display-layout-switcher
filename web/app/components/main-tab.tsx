@@ -20,9 +20,11 @@ type MainTabProps = {
   hasPendingConfirmation: boolean;
   shortcutsEnabled: boolean;
   displayShortcutBase: string | null;
+  identifyBusy: boolean;
   onRestoreLastLayout: () => void;
   onMakePrimaryRequest: (display: DisplayInfo) => void;
   onToggleRequest: (display: DisplayInfo) => void;
+  onIdentifyDisplays: () => void;
 };
 
 export function MainTab({
@@ -33,9 +35,11 @@ export function MainTab({
   hasPendingConfirmation,
   shortcutsEnabled,
   displayShortcutBase,
+  identifyBusy,
   onRestoreLastLayout,
   onMakePrimaryRequest,
   onToggleRequest,
+  onIdentifyDisplays,
 }: MainTabProps) {
   if (loading || !snapshot) {
     return <TabsContent value="main" className="mt-0" />;
@@ -49,6 +53,15 @@ export function MainTab({
             <CardHeader className="gap-3 md:flex-row md:items-start md:justify-between">
               <CardTitle className="text-base">Layout Preview</CardTitle>
               <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={identifyBusy}
+                  onClick={onIdentifyDisplays}
+                >
+                  Identify
+                </Button>
                 <Badge variant="outline">{activeDisplayCount} active</Badge>
                 <Badge variant="secondary">{snapshot.displays.length} detected</Badge>
               </div>

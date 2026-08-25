@@ -30,6 +30,7 @@ import {
   confirmCurrentLayout,
   deleteProfile,
   getSnapshot,
+  identifyDisplays,
   listenMonarchEvent,
   restoreLastLayout,
   rollbackPending,
@@ -108,6 +109,7 @@ function App() {
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [updateCheckResult, setUpdateCheckResult] = useState<ReleaseUpdateCheckResult | null>(null);
   const [updateCheckError, setUpdateCheckError] = useState<string | null>(null);
+  const [identifyBusy, setIdentifyBusy] = useState(false);
   const refreshInFlight = useRef<Promise<boolean> | null>(null);
   const refreshQueued = useRef(false);
   const settingsDirtyRef = useRef(false);
@@ -483,6 +485,27 @@ function App() {
     );
   }
 
+  async function handleIdentifyDisplays() {
+    if (identifyBusy) {
+      return;
+    }
+    setIdentifyBusy(true);
+    setError(null);
+    try {
+      const rects = await identifyDisplays();
+      if (rects.length > 0) {
+        const labels = rects.map((rect) => rect.number).join(", ");
+        toast("Identifying monitors", { description: `Numbers shown as: ${labels}` });
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setError(message);
+      toast.error(capitalizeToastError(message));
+    } finally {
+      setIdentifyBusy(false);
+    }
+  }
+
   function markSettingsDirty() {
     setError(null);
     settingsDirtyRef.current = true;
@@ -614,6 +637,10 @@ function App() {
               currentlyActive: selected.is_active,
             })
           }
+          identifyBusy={identifyBusy}
+          onIdentifyDisplays={() => {
+            void handleIdentifyDisplays();
+          }}
         />
 
         <ProfilesTab

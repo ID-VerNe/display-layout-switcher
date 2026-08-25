@@ -64,3 +64,11 @@ export type ConfirmationEvent =
   | { kind: "applied"; timeout_ms: number }
   | { kind: "confirmed" }
   | { kind: "reverted"; reason: "manual" | "timeout" | "error" };
+
+export type MonitorRect = {
+  number: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};

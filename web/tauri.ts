@@ -13,6 +13,7 @@ import type {
   AppSnapshot,
   ConfirmationEvent,
   Layout,
+  MonitorRect,
   Profile,
 } from "./types";
 
@@ -531,4 +532,22 @@ export async function updateSettings(settings: AppSettings): Promise<void> {
   }
 
   return invoke("update_settings", { settings });
+}
+
+export async function identifyDisplays(): Promise<MonitorRect[]> {
+  if (useWebMock) {
+    // Dev mode has no real Tauri windows to overlay, so surface the same rect payload the
+    // Windows backend would produce. The caller toasts the numbers so the path is exercised.
+    return mockState.layout.outputs
+      .filter((output) => output.enabled)
+      .map((output, index) => ({
+        number: index + 1,
+        x: output.position.x,
+        y: output.position.y,
+        width: output.resolution.width,
+        height: output.resolution.height,
+      }));
+  }
+
+  return invoke<MonitorRect[]>("identify_displays");
 }

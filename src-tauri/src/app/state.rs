@@ -73,8 +73,8 @@ pub fn run_app() {
                 eprintln!("Monarch global shortcut sync failed: {err}");
             }
 
-            events::build_tray(&app.handle()).map_err(|err| err.to_string())?;
-            events::refresh_tray_menu(&app.handle());
+            events::build_tray(app.handle()).map_err(|err| err.to_string())?;
+            events::refresh_tray_menu(app.handle());
             events::spawn_color_state_watchdog(app.handle().clone());
             events::spawn_topology_state_watchdog(app.handle().clone());
             crate::app::ipc::spawn_listener(app.handle().clone());
@@ -112,6 +112,7 @@ pub fn run_app() {
             commands::rollback_pending,
             commands::update_settings,
             commands::open_external_url,
+            commands::identify_displays,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
