@@ -15,9 +15,9 @@ use windows::Win32::Devices::Display::{
     DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
     DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, DISPLAYCONFIG_DEVICE_INFO_HEADER,
     DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO, DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE,
-    DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME, DISPLAYCONFIG_TARGET_DEVICE_NAME,
-    SDC_ALLOW_CHANGES, SDC_APPLY, SDC_NO_OPTIMIZATION, SDC_SAVE_TO_DATABASE, SDC_TOPOLOGY_EXTEND,
-    SDC_USE_SUPPLIED_DISPLAY_CONFIG,
+    DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_ROTATION, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
+    DISPLAYCONFIG_TARGET_DEVICE_NAME, SDC_ALLOW_CHANGES, SDC_APPLY, SDC_NO_OPTIMIZATION,
+    SDC_SAVE_TO_DATABASE, SDC_TOPOLOGY_EXTEND, SDC_USE_SUPPLIED_DISPLAY_CONFIG,
 };
 use windows::Win32::Graphics::Gdi::{CreateDCW, DeleteDC};
 use windows::Win32::System::Com::{
@@ -470,6 +470,17 @@ fn apply_desired_target_refresh(
     let desired_refresh_mhz = output.refresh_rate_mhz.max(1);
     path.targetInfo.refreshRate.Numerator = desired_refresh_mhz;
     path.targetInfo.refreshRate.Denominator = 1000;
+    let desired_rotation = u32_to_rotation(output.rotation);
+    path.targetInfo.rotation = desired_rotation;
+}
+
+fn u32_to_rotation(value: u32) -> DISPLAYCONFIG_ROTATION {
+    // The valid Win32 values are 1..=4; default to IDENTITY for anything unexpected
+    // (the GPU driver rejects out-of-range rotation values when the layout is applied).
+    DISPLAYCONFIG_ROTATION(match value {
+        2 | 3 | 4 => value as i32,
+        _ => 1,
+    })
 }
 
 fn reorder_paths_for_desired_priority(

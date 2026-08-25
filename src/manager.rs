@@ -552,9 +552,10 @@ fn ensure_any_enabled_output_resolves(
         .any(|output| output.enabled && current_ids.contains(&output.display_id));
 
     if !any_enabled_resolved {
-        return Err(ManagerError::Validation(format!(
+        return Err(ManagerError::Validation(
             "profile/layout does not match any currently-known enabled display on this system"
-        )));
+                .to_string(),
+        ));
     }
 
     Ok(())
@@ -619,6 +620,7 @@ mod tests {
                     },
                     refresh_rate_mhz: 60_000,
                     primary: true,
+                    rotation: 1,
                 },
                 OutputConfig {
                     display_id: sample_display_id_on_adapter(adapter_luid, 2),
@@ -630,6 +632,7 @@ mod tests {
                     },
                     refresh_rate_mhz: 144_000,
                     primary: false,
+                    rotation: 1,
                 },
             ],
         }
@@ -650,6 +653,7 @@ mod tests {
                     width: 1920,
                     height: 1080,
                 },
+                rotation: 1,
                 refresh_rate_mhz: 60_000,
             },
             DisplayInfo {
@@ -661,6 +665,7 @@ mod tests {
                     width: 2560,
                     height: 1440,
                 },
+                rotation: 1,
                 refresh_rate_mhz: 144_000,
             },
         ]
@@ -883,5 +888,46 @@ mod tests {
         assert!(rolled_back);
         assert_eq!(backend.current_layout().unwrap(), original);
         assert!(!manager.has_pending_confirmation());
+    }
+
+    #[test]
+    fn rotation_round_trip_preserved_across_apply() {
+        let (mut manager, backend, _) = build_manager();
+
+        let mut rotated = backend.current_layout().unwrap();
+        rotated.outputs[0].rotation = 4;
+        manager.apply_layout(rotated).unwrap();
+        manager.confirm_current_layout().unwrap();
+
+        assert_eq!(manager.get_layout().unwrap().outputs[0].rotation, 4);
+
+        let applied = backend.current_layout().unwrap();
+        assert_eq!(applied.outputs[0].rotation, 4);
+        assert_eq!(applied.outputs[1].rotation, 1);
+    }
+
+    #[test]
+    fn rotated_display_syncs_rotation_to_display_info() {
+        let (manager, backend, _) = build_manager();
+
+        let mut rotated = backend.current_layout().unwrap();
+        rotated.outputs[1].rotation = 2;
+        let backend = backend.clone();
+        backend.apply_layout(rotated).unwrap();
+
+        let displays = manager.list_displays().unwrap();
+        let rotated_display = displays
+            .iter()
+            .find(|display| display.id == sample_display_id(2))
+            .expect("expected second display");
+        assert_eq!(rotated_display.rotation, 2);
+    }
+
+    #[test]
+    fn rotation_serialization_defaults_to_identity() {
+        let legacy = r#"{"name":"legacy","layout":{"outputs":[{"display_id":{"adapter_luid":1,"target_id":1,"edid_hash":1},"enabled":true,"position":{"x":0,"y":0},"resolution":{"width":1920,"height":1080},"refresh_rate_mhz":60000,"primary":true}]}}"#;
+        let parsed: crate::Profile = serde_json::from_str(legacy).unwrap();
+        assert_eq!(parsed.layout.outputs.len(), 1);
+        assert_eq!(parsed.layout.outputs[0].rotation, 1);
     }
 }

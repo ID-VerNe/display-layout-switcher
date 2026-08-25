@@ -120,6 +120,7 @@ function syncDisplaysFromLayout(): void {
     display.is_active = output.enabled;
     display.is_primary = output.enabled && output.primary;
     display.resolution = { ...output.resolution };
+    display.rotation = output.rotation;
     display.refresh_rate_mhz = output.refresh_rate_mhz;
   }
 }
@@ -192,6 +193,7 @@ function buildMockSnapshot(): AppSnapshot {
       is_active: true,
       is_primary: true,
       resolution: { width: 2560, height: 1440 },
+      rotation: 1,
       refresh_rate_mhz: 144_000,
     },
     {
@@ -200,6 +202,7 @@ function buildMockSnapshot(): AppSnapshot {
       is_active: true,
       is_primary: false,
       resolution: { width: 1920, height: 1080 },
+      rotation: 1,
       refresh_rate_mhz: 60_000,
     },
     {
@@ -208,6 +211,7 @@ function buildMockSnapshot(): AppSnapshot {
       is_active: false,
       is_primary: false,
       resolution: { width: 1080, height: 1920 },
+      rotation: 1,
       refresh_rate_mhz: 60_000,
     },
   ];
@@ -219,6 +223,7 @@ function buildMockSnapshot(): AppSnapshot {
         enabled: true,
         position: { x: 0, y: 0 },
         resolution: { ...displays[0].resolution },
+        rotation: 1,
         refresh_rate_mhz: displays[0].refresh_rate_mhz,
         primary: true,
       },
@@ -227,6 +232,7 @@ function buildMockSnapshot(): AppSnapshot {
         enabled: true,
         position: { x: 2560, y: 140 },
         resolution: { ...displays[1].resolution },
+        rotation: 1,
         refresh_rate_mhz: displays[1].refresh_rate_mhz,
         primary: false,
       },
@@ -235,6 +241,7 @@ function buildMockSnapshot(): AppSnapshot {
         enabled: false,
         position: { x: -1080, y: 0 },
         resolution: { ...displays[2].resolution },
+        rotation: 1,
         refresh_rate_mhz: displays[2].refresh_rate_mhz,
         primary: false,
       },

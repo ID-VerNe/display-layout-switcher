@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { formatHz } from "@/app/utils";
 import type { DisplayInfo } from "@/types";
 
+import { RotationBadge } from "./rotation-badge";
+
 type MonitorCardProps = {
   display: DisplayInfo;
   monitorNumber: number;
@@ -46,6 +48,11 @@ export function MonitorCard({
           <p className="text-sm text-muted-foreground">
             {resolutionLabel} · {formatHz(display.refresh_rate_mhz)}
           </p>
+          {display.rotation !== undefined && display.rotation !== 1 ? (
+            <p className="text-xs text-muted-foreground">
+              <RotationBadge rotation={display.rotation} />
+            </p>
+          ) : null}
           {shortcutLabel ? (
             <p className="text-xs font-mono text-muted-foreground">
               {shortcutsEnabled ? "Shortcut" : "Shortcut (disabled)"}: {shortcutLabel}

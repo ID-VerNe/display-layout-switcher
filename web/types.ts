@@ -14,6 +14,7 @@ export type DisplayInfo = {
   is_active: boolean;
   is_primary: boolean;
   resolution: Resolution;
+  rotation: number;
   refresh_rate_mhz: number;
 };
 
@@ -22,6 +23,7 @@ export type OutputConfig = {
   enabled: boolean;
   position: Position;
   resolution: Resolution;
+  rotation: number;
   refresh_rate_mhz: number;
   primary: boolean;
 };

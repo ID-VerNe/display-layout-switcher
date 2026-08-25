@@ -37,8 +37,14 @@ pub struct DisplayInfo {
     pub is_active: bool,
     pub is_primary: bool,
     pub resolution: Resolution,
+    #[serde(default = "default_rotation")]
+    pub rotation: Rotation,
     pub refresh_rate_mhz: u32,
 }
+
+/// Display rotation in degrees, matching the Win32 DISPLAYCONFIG_ROTATION values:
+/// 1 = IDENTITY (0°), 2 = ROTATE90, 3 = ROTATE180, 4 = ROTATE270.
+pub type Rotation = u32;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct OutputConfig {
@@ -48,6 +54,12 @@ pub struct OutputConfig {
     pub resolution: Resolution,
     pub refresh_rate_mhz: u32,
     pub primary: bool,
+    #[serde(default = "default_rotation")]
+    pub rotation: Rotation,
+}
+
+pub const fn default_rotation() -> Rotation {
+    1
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]

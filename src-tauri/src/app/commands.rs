@@ -24,6 +24,7 @@ pub struct DisplayInfoDto {
     pub is_active: bool,
     pub is_primary: bool,
     pub resolution: ResolutionDto,
+    pub rotation: u32,
     pub refresh_rate_mhz: u32,
 }
 
@@ -45,8 +46,14 @@ pub struct OutputConfigDto {
     pub enabled: bool,
     pub position: PositionDto,
     pub resolution: ResolutionDto,
+    #[serde(default = "default_rotation")]
+    pub rotation: u32,
     pub refresh_rate_mhz: u32,
     pub primary: bool,
+}
+
+fn default_rotation() -> u32 {
+    1
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -483,6 +490,7 @@ fn display_to_dto(display: DisplayInfo) -> DisplayInfoDto {
             width: display.resolution.width,
             height: display.resolution.height,
         },
+        rotation: display.rotation,
         refresh_rate_mhz: display.refresh_rate_mhz,
     }
 }
@@ -509,6 +517,7 @@ fn output_to_dto(output: &OutputConfig) -> Result<OutputConfigDto, String> {
             width: output.resolution.width,
             height: output.resolution.height,
         },
+        rotation: output.rotation,
         refresh_rate_mhz: output.refresh_rate_mhz,
         primary: output.primary,
     })
@@ -534,6 +543,7 @@ fn dto_to_layout(dto: LayoutDto) -> CommandResult<Layout> {
                 },
                 refresh_rate_mhz: output.refresh_rate_mhz,
                 primary: output.primary,
+                rotation: output.rotation,
             })
         })
         .collect::<Result<Vec<_>, String>>()?;

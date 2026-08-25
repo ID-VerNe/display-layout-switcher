@@ -89,6 +89,7 @@ fn sync_displays_from_layout(state: &mut MockBackendState) {
             display.is_active = output.enabled;
             display.is_primary = output.enabled && output.primary;
             display.resolution = output.resolution.clone();
+            display.rotation = output.rotation;
             display.refresh_rate_mhz = output.refresh_rate_mhz;
         } else {
             display.is_active = false;
