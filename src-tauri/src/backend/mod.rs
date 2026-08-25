@@ -1,4 +1,4 @@
-use monarch::Resolution;
+use monarch::{DisplayBackend, Resolution};
 
 #[cfg(target_os = "windows")]
 pub mod windows;
@@ -78,34 +78,58 @@ pub struct MonitorRectDto {
 }
 
 impl SystemDisplayBackend {
+    /// Physical monitor rectangles used by the "identify" overlay. Same source of truth as the
+    /// frontend: rely on `list_displays()` / `get_layout()` so the 1-based numbers match the
+    /// canvas and card badges even when displays are sorted by friendly name or detached ones
+    /// are retained in the backend cache. Windows reads the real topology via the backend cache;
+    /// mock synthesizes a stable three-display farm.
     pub fn identify_rects(&self) -> Result<Vec<MonitorRectDto>, monarch::ManagerError> {
-        match self {
-            #[cfg(target_os = "windows")]
-            Self::Windows(_) => windows::identify::real_monitor_rects(),
-            Self::Mock(_) => Ok(mock_identify_rects()),
+        let displays = self.list_displays()?;
+        let layout = self.get_layout()?;
+        #[cfg(target_os = "windows")]
+        {
+            windows::identify::rects_from_displays_and_layout(&displays, &layout)
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            rects_from_displays_and_layout_fallback(&displays, &layout)
         }
     }
 }
 
-fn mock_identify_rects() -> Vec<MonitorRectDto> {
-    // The mock backend mirrors build_mock_backend's layout so the overlay lines up with the
-    // canvas in dev mode. Only active outputs are identified, matching the real backend.
-    vec![
-        MonitorRectDto {
-            number: 1,
-            x: 0,
-            y: 0,
-            width: 1920,
-            height: 1080,
-        },
-        MonitorRectDto {
-            number: 2,
-            x: 1920,
-            y: 0,
-            width: 2560,
-            height: 1440,
-        },
-    ]
+/// Identical projection to `windows::identify::rects_from_displays_and_layout`, kept only so the
+/// crate compiles on non-Windows targets. Windows builds use the real Win32-backed version.
+#[cfg(not(target_os = "windows"))]
+pub fn rects_from_displays_and_layout_fallback(
+    displays: &[monarch::DisplayInfo],
+    layout: &monarch::Layout,
+) -> Result<Vec<MonitorRectDto>, monarch::ManagerError> {
+    let mut rects = Vec::new();
+    for output in &layout.outputs {
+        if !output.enabled {
+            continue;
+        }
+        let Some(number) = displays
+            .iter()
+            .position(|display| display.id == output.display_id)
+            .map(|index| index as u32 + 1)
+        else {
+            continue;
+        };
+        rects.push(MonitorRectDto {
+            number,
+            x: output.position.x,
+            y: output.position.y,
+            width: output.resolution.width,
+            height: output.resolution.height,
+        });
+    }
+    if rects.is_empty() {
+        return Err(monarch::ManagerError::Validation(
+            "no active displays to identify".to_string(),
+        ));
+    }
+    Ok(rects)
 }
 
 fn build_mock_backend() -> Result<monarch::MockBackend, monarch::ManagerError> {
